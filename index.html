@@ -188,6 +188,7 @@ select{width:100%;height:44px;font:inherit;font-size:16px;background:var(--bg);c
 .nr{padding:10px 0;border-top:1px solid var(--ln)}
 .nr:first-of-type{border-top:0}
 .nr .n{flex:1;font-weight:600;min-width:0}
+.card.cu{box-shadow:inset 3px 0 0 var(--ac)}
 /* Feels native on a phone: instant press feedback, no tap delay, no text selection on buttons, no pull-to-refresh while scrolling */
 html{overscroll-behavior-y:contain}
 button,summary,[data-a],label.btn{touch-action:manipulation}
@@ -343,7 +344,11 @@ const cnt=(lg,k,ns)=>(lg[k]||[]).filter((q,j)=>q&&q[2]&&j<+ns).length;
 // ---- Today: overview -> focus session -> finish summary ----
 let foc=null; // exercise the user jumped to; otherwise the first unfinished one
 // The day's exercises as objects; k is the key the sets are logged under
-const exs=s=>{s=s||cur;const p=planDay(s);return p?p.ex.map(e=>({n:e.n,ns:e.ns,r:e.r,note:e.note||'',k:p.d+'|'+e.n})):[]};
+const exs=s=>{s=s||cur;const p=planDay(s),L_=p?p.ex.map(e=>({n:e.n,ns:e.ns,r:e.r,note:e.note||'',k:p.d+'|'+e.n})):[],d=dt(s).getDay();
+ ((D.extra&&D.extra[s])||[]).forEach(e=>{const t=L_.find(y=>y.n===e.n);
+  if(t){t.ns+=e.ns;t.cu=(t.cu||0)+e.ns;t.note=(t.note?t.note+' ':'')+'Includes '+t.cu+' catch-up set'+(t.cu>1?'s':'')+'.'}
+  else L_.push({n:e.n,ns:e.ns,r:e.r,note:'Catch-up for a missed session this week.',k:d+'|'+e.n,cu:e.ns})});
+ return L_};
 const tagH=(k,c,ns)=>`<span class="tag ${c>=ns?'ok':'nb'}" data-tg="${k}">${c>=ns?ic('check'):''}${c}/${ns}</span>`;
 // Refresh the session meter and set tags in place after a set is ticked (a full render would reset scroll and open sections)
 function pg(){const es=exs();if(!es.length||!$('#pgb'))return;const lg=day().w||{},tags=[...document.querySelectorAll('[data-tg]')];let tot=0,dn2=0;
@@ -369,10 +374,52 @@ function exCard(e,lg,big){const{n,ns,r,k,note}=e,got=lg[k]||[],pv=last(k),dc=cnt
 const xrow=(e,lg,cur_)=>{const c=cnt(lg,e.k,e.ns);return`<button class="xr${cur_?' cur':''}" data-a="foc" data-k="${e.k}"><div class="xm"><b>${e.n}</b><div class="mut">${e.ns} × ${e.r}</div></div>${tagH(e.k,c,e.ns)}</button>`};
 const kp=(l,v,u)=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}<small>${u?' '+u:''}</small></div></div>`;
 
+// ---- Catch-up: suggest where to put sets missed earlier this week ----
+// Only offered when a muscle is heading below its weekly minimum. It suggests a day that does not pile onto the muscle's own sessions.
+const CONF={Biceps:['Back'],Back:['Biceps'],Triceps:['Chest','Shoulders'],Chest:['Triceps','Shoulders'],Shoulders:['Chest','Triceps']};
+function setsByMuscle(list){const c={};list.forEach(e=>{const m=muOf(e.k);if(m)c[m]=(c[m]||0)+e.ns});return c}
+function doneByMuscle(x){const w=(D.logs[x]||{}).w||{},c={};for(const k in w){const m=muOf(k);if(m)c[m]=(c[m]||0)+w[k].filter(s=>s&&s[2]).length}return c}
+function pickSlot(m,sets,ex,days){
+ const sess=days.filter(d=>d.past?(d.dn[m]||0)>0:(d.pl[m]||0)>0).map(d=>d.x),prev=[];
+ for(let i=1;i<=6;i++){const x=addD(days[0].x,-i);if(x>=D.start&&(doneByMuscle(x)[m]||0)>0)prev.push(x)}
+ const all=sess.concat(prev);
+ const room=(d,own)=>{if(!d.es.length||d.past||d.lg.se)return false;if(d.x==cur&&(d.lg.ss||dSets(d.x)>0))return false;
+  const tot=d.es.reduce((s,e)=>s+e.ns,0);if(tot+sets>28||est(d.es.concat([{n:ex.n,ns:sets,r:ex.r}]))>105)return false;
+  if((d.pl[m]||0)+sets>8)return false;
+  if(!own&&(CONF[m]||[]).reduce((s,c)=>s+(d.pl[c]||0),0)>=6)return false;return true};
+ const fut=days.filter(d=>!d.past);
+ for(const d of fut){if((d.pl[m]||0)>0||!room(d,false))continue;const o=all.filter(y=>y!==d.x),b=o.filter(y=>y<d.x).map(y=>dn(y,d.x)),a=o.filter(y=>y>d.x).map(y=>dn(d.x,y));
+  if(Math.min(99,...b)>=2&&Math.min(99,...a)>=2)return{date:d.x,place:'other',ex}}
+ for(const d of fut){if((d.pl[m]||0)>0&&room(d,true)){const t=d.es.filter(e=>muOf(e.k)===m).sort((p,q)=>q.ns-p.ns)[0];return{date:d.x,place:'own',ex:{n:t.n,r:t.r},sets:Math.min(sets,2)}}}
+ return null}
+function catchUps(){
+ const today=iso(new Date()),m0=iso(mon(cur)),end=addD(m0,6);if(end<today)return[];
+ const sk=D.cuskip&&D.cuskip.w===m0?D.cuskip.m:[],T=targets(),days=[],res=[];
+ for(let i=0;i<7;i++){const x=addD(m0,i);if(x<D.start)continue;const es=exs(x);days.push({x,es,pl:setsByMuscle(es),dn:doneByMuscle(x),lg:D.logs[x]||{},past:x<cur})}
+ if(!days.length)return[];
+ const have=m=>Object.keys(D.extra||{}).some(x=>x>=m0&&x<=end&&(D.extra[x]||[]).some(e=>e.m===m));
+ MUS.forEach(m=>{if(!T[m]||sk.includes(m)||have(m))return;let missed=0,proj=0;
+  days.forEach(d=>{const pl=d.pl[m]||0,dn_=d.dn[m]||0;if(d.past){missed+=Math.max(0,pl-dn_);proj+=dn_}else if(d.x==cur&&d.lg.se)proj+=dn_;else proj+=Math.max(pl,d.x==cur?dn_:0)});
+  const floor=Math.min(LOWMIN[m]||10,T[m]),deficit=Math.ceil(floor-proj);if(missed<1||deficit<1)return;
+  const sets=Math.min(3,deficit,Math.max(1,Math.ceil(missed/2)));let best=null;
+  days.filter(d=>d.past).forEach(d=>d.es.forEach(e=>{if(muOf(e.k)!==m)return;const g=e.ns-cnt(d.lg.w||{},e.k,e.ns);if(g>0&&(!best||g>best.g))best={n:e.n,r:e.r,g}}));
+  if(!best)return;const slot=pickSlot(m,sets,{n:best.n,r:best.r},days);
+  res.push(slot?Object.assign({m,missed,deficit,sets},slot):{m,missed,deficit,sets:0,none:true})});
+ return res.sort((a,b)=>b.deficit-a.deficit)}
+function applyCatchUp(c){const x=c.date,n=c.ex.n;D.extra=D.extra||{};(D.extra[x]=D.extra[x]||[]).push({n,ns:c.sets,r:c.ex.r,m:c.m});
+ D.mmap=D.mmap||{};D.mmap[dt(x).getDay()+'|'+n]=c.m;save();render()}
+function catchCards(){let h='';
+ (D.extra&&D.extra[cur]||[]).forEach((e,i)=>{h+=`<div class="card cu"><div class="hd"><b>Catch-up added: ${esc(e.n)} +${e.ns}</b><button class="go" data-a="cuun" data-i="${i}">Undo</button></div></div>`});
+ catchUps().slice(0,2).forEach(c=>{const s=c.deficit==1?'':'s';
+  if(c.none){h+=`<div class="card cu"><b>${esc(c.m)} is ${c.deficit} set${s} short this week</b><div class="mut" style="margin-top:4px">There is no good slot left this week, so let it go. One short week will not matter.</div><button class="go" data-a="cus" data-m="${esc(c.m)}" style="margin-top:8px">Got it</button></div>`;return}
+  const when=c.date==cur?'today':c.date==addD(cur,1)?'tomorrow':fd(c.date,{weekday:'long'}),p=c.sets==1?'':'s';
+  h+=`<div class="card cu"><b>${esc(c.m)} is ${c.deficit} set${s} short this week</b><div class="mut" style="margin-top:4px">Add ${c.sets} set${p} of ${esc(c.ex.n)} ${when}? ${c.place=='other'?'That day is light for this muscle, so it does not add to its own sessions.':'Its own session has room.'}</div><button class="btn" data-a="cua" data-m="${esc(c.m)}">Add ${c.sets} set${p} ${when}</button><button class="go" data-a="cus" data-m="${esc(c.m)}" style="width:100%;height:44px;margin-top:8px">Not this week</button></div>`});
+ return h}
 function wOver(es,d){
  const old=Object.keys(D.logs).length&&Date.now()-D.bk>6048e5,tot=es.reduce((s,e)=>s+e.ns,0),lg=day().w||{};
  let h=(old?`<div class="warn" data-a="bk">No backup in the last week. Tap to save one.</div>`:'')+wStrip()+head();
  h+=`<div class="kpis">${kp('Exercises',es.length)}${kp('Sets',tot)}${kp('Time','~'+est(es),'min')}</div><div class="tags">${muTags(es,d)}</div>`;
+ h+=catchCards();
  h+=srCtl()+`<button class="btn" data-a="ss">Start session</button>`;
  if(!D.sr)h+=`<button class="go" data-a="sr" style="margin:10px 2px 0">Shoulder rest mode</button>`;
  h+='<h2>Exercises</h2>';
@@ -945,6 +992,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
  else if(a=='ncp')copyTextTo(t,nutPrompt(),'Copy the prompt')
  else if(a=='nap'){const el=$('#ntxt'),txt=el&&typeof el.value==='string'?el.value:'';if(!txt.trim()){alert('Paste the assistant’s reply first.');return}
   const r=applyNutrients(txt);if(!r)alert('That is not the JSON I asked for. Ask the assistant to reply with only the JSON.');else if(!r.updated)alert('No nutrient values were found for your foods. Check that the ids match.');else{alert('Updated '+r.updated+' of '+r.total+' foods.'+(r.unknown?' '+r.unknown+' unknown ids were ignored.':''));fsub='list';render();scrollTo(0,0)}}
+ else if(a=='cua'){const c=catchUps().find(y=>y.m===t.dataset.m&&y.sets);if(c)applyCatchUp(c)}
+ else if(a=='cus'){const w=iso(mon(cur));if(!D.cuskip||D.cuskip.w!==w)D.cuskip={w,m:[]};D.cuskip.m.push(t.dataset.m);save();render()}
+ else if(a=='cuun'){const L2=D.extra&&D.extra[cur];if(L2){L2.splice(+t.dataset.i,1);if(!L2.length)delete D.extra[cur];if(!Object.keys(D.extra).length)delete D.extra;save();render()}}
  else if(a=='sex'){D.sex=t.dataset.v;save();render()}
  else if(a=='fdl'){if(confirm('Delete this food? Past days keep their totals only while the food exists.')){D.foods=FD().filter(x=>x[0]!=FE.id).map(x=>x.slice());save();fsub='list';FE=null;render()}}
  else if(a=='fall'){const m=L().f;FD().forEach(x=>{if(!m[x[0]])m[x[0]]=x[3]});save();render()}
