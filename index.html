@@ -181,6 +181,13 @@ select{width:100%;height:44px;font:inherit;font-size:16px;background:var(--bg);c
 .pd{margin-top:12px}.pd>b{font-family:var(--num);font-stretch:condensed;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--ac)}
 .pe{padding:8px 0;border-top:1px solid var(--ln);margin-top:6px}
 .pl{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.pl span:first-child{min-width:0;font-weight:600}
+/* Nutrients */
+.ng{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nl{display:block;font-size:13px;color:var(--mu)}
+.nl input{margin-top:4px}
+.nr{padding:10px 0;border-top:1px solid var(--ln)}
+.nr:first-of-type{border-top:0}
+.nr .n{flex:1;font-weight:600;min-width:0}
 /* Feels native on a phone: instant press feedback, no tap delay, no text selection on buttons, no pull-to-refresh while scrolling */
 html{overscroll-behavior-y:contain}
 button,summary,[data-a],label.btn{touch-action:manipulation}
@@ -323,8 +330,10 @@ function last(k){const d=k[0],n=k.slice(2);for(const x of Object.keys(D.logs).fi
 // The user's foods: [id, label, unit, usual amount, step, kcal per unit, protein per unit]. Undefined = the sample list.
 const FD=()=>D.foods||SAMPLE_FOODS;
 function cleanFoods(a){if(!Array.isArray(a))return[];const num=(v,lo,hi)=>{v=Number(v);return v>=lo&&v<=hi?v:null};
- return a.slice(0,80).map(x=>{if(!Array.isArray(x)||x.length<7)return null;const id=String(x[0]).replace(/[^a-z0-9]/gi,'').slice(0,20),label=clean(x[1],40),unit=['','g','ml','tbsp'].includes(x[2])?x[2]:'',q=num(x[3],.01,10000),st=num(x[4],.01,10000),k=num(x[5],0,1000),pr=num(x[6],0,1000);
-  return id&&label&&q!=null&&st!=null&&k!=null&&pr!=null?[id,label,unit,q,st,k,pr]:null}).filter(Boolean)}
+ return a.slice(0,80).map(x=>{if(!Array.isArray(x)||x.length<7)return null;const id=String(x[0]).replace(/[^a-z0-9]/gi,'').slice(0,20),label=clean(x[1],40),unit=['','g','ml','tbsp'].includes(x[2])?x[2]:'',q=num(x[3],.01,10000),st=num(x[4],.01,10000),k=num(x[5],0,5000),pr=num(x[6],0,500);
+  if(!(id&&label&&q!=null&&st!=null&&k!=null&&pr!=null))return null;
+  const row=[id,label,unit,q,st,k,pr],nu={};if(x[7]&&typeof x[7]==='object')NKEYS.forEach(key=>{const v=num(x[7][key],0,1e5);if(v!=null&&x[7][key]!==null&&x[7][key]!=='')nu[key]=v});
+  if(Object.keys(nu).length)row.push(nu);return row}).filter(Boolean)}
 const SHR=/lateral raise|shoulder press|rear|face pull|reverse pec deck|pec deck|dip machine|fly|crossover|overhead|external rotation|Y raise|scaption|push-up plus/i;
 function planDay(s){const d=dt(s).getDay(),day=PROG().weeks[rotIdx(s)].days[d];if(!day||!day.ex.length)return null;
  let ex=day.ex;if(D.sr)ex=ex.filter(e=>!SHR.test(e.n));
@@ -717,11 +726,99 @@ function rB(){
  if(bsub=='prog')return rProg();if(bsub=='prev')return rPrev();
  const n=Object.keys(D.logs).length,P=PROG();
  return`<h2>Training program</h2><div class="card"><b>${esc(P.name)}</b><div class="mut">${P.weeks.length}-week rotation</div><button class="btn" data-a="bsb" data-s="prog">Change program</button></div>${standalone()?'':'<h2>Install</h2>'+instCard(false)}<h2>Backup</h2><div class="card"><p style="margin:0">${n} ${n==1?"day":"days"} logged. Last backup: ${D.bk?new Date(D.bk).toLocaleDateString():'never'}.</p><button class="btn" data-a="exp">Save backup file</button><p class="mut">Keep the file on Drive or send it to yourself. On a new phone, install the app and restore it here.</p><label class="btn" style="background:var(--cd2);color:var(--tx)">Restore from backup file<input id="imp" type="file" accept=".json,application/json" hidden></label></div>`
- +`<h2>Training</h2>${sw('Start the rest timer when I tick a set',D.auto!==false,'aut')}${sw('Shoulder rest mode (hides shoulder-loading work)',!!D.sr,'sr')}<div class="card"><b>Weight goal</b><div class="seg" role="radiogroup" aria-label="Goal">${[['gain','Gain'],['maintain','Maintain'],['lose','Lose']].map(([k,l])=>`<button role="radio" aria-checked="${goal()==k}" data-a="gl" data-v="${k}">${l}</button>`).join('')}</div><div class="mut" style="margin-top:8px">Sets the weekly weight target on the Body chart: ${bandTxt()}.</div></div><div class="card"><b>Weight unit</b><div class="seg c2" role="radiogroup" aria-label="Unit">${['kg','lb'].map(k=>`<button role="radio" aria-checked="${U()==k}" data-a="un" data-v="${k}">${k}</button>`).join('')}</div><div class="mut" style="margin-top:8px">Changing the unit only changes labels. Your logged numbers are not converted.</div></div><div class="card"><label>Week 1 started on (a Monday)<input id="st" type="date" value="${D.start}"></label></div>`
+ +`<h2>Training</h2>${sw('Start the rest timer when I tick a set',D.auto!==false,'aut')}${sw('Shoulder rest mode (hides shoulder-loading work)',!!D.sr,'sr')}<div class="card"><b>Weight goal</b><div class="seg" role="radiogroup" aria-label="Goal">${[['gain','Gain'],['maintain','Maintain'],['lose','Lose']].map(([k,l])=>`<button role="radio" aria-checked="${goal()==k}" data-a="gl" data-v="${k}">${l}</button>`).join('')}</div><div class="mut" style="margin-top:8px">Sets the weekly weight target on the Body chart: ${bandTxt()}.</div></div><div class="card"><b>Weight unit</b><div class="seg c2" role="radiogroup" aria-label="Unit">${['kg','lb'].map(k=>`<button role="radio" aria-checked="${U()==k}" data-a="un" data-v="${k}">${k}</button>`).join('')}</div><div class="mut" style="margin-top:8px">Changing the unit only changes labels. Your logged numbers are not converted.</div></div><div class="card"><b>About you</b><div class="seg c2" role="radiogroup" aria-label="Sex" style="margin-top:8px">${[['m','Male'],['f','Female']].map(([k,l])=>`<button role="radio" aria-checked="${(D.sex||'')==k}" data-a="sex" data-v="${k}">${l}</button>`).join('')}</div><label style="display:block;margin-top:10px">Age<input id="age" type="number" inputmode="numeric" min="14" max="100" value="${D.age||''}"></label><div class="mut" style="margin-top:8px">Used to set your daily nutrient targets (fiber, calcium, iron and so on).</div></div><div class="card"><label>Week 1 started on (a Monday)<input id="st" type="date" value="${D.start}"></label></div>`
  +`<h2>Timer cues</h2><div class="card"><div class="mut">Start some music, then tap to hear set start, set end, rest warning and finish over it.</div><button class="btn" data-a="tst">Play all cues</button></div>`}
-let fsub=null,FE=null; // Food sub-screen: null, 'list' or 'form'
+// ---- Nutrients: what the daily sheet tracks ----
+// key, label, unit, tier (1 always, 2 micronutrients shown by default, 3 behind "Show more"), kind: min (aim for at least), max (stay under), range, info (no target)
+const NUT=[
+ ['fat','Total fat','g',1,'range'],['carb','Carbohydrate','g',1,'info'],['sat','Saturated fat','g',1,'max'],['sugar','Added sugar','g',1,'max'],['sodium','Sodium','mg',1,'max'],['fiber','Fiber','g',1,'min'],
+ ['calcium','Calcium','mg',2,'min'],['potassium','Potassium','mg',2,'min'],['vitd','Vitamin D','µg',2,'min'],['iron','Iron','mg',2,'min'],['magnesium','Magnesium','mg',2,'min'],['zinc','Zinc','mg',2,'min'],['b12','Vitamin B12','µg',2,'min'],['vitc','Vitamin C','mg',2,'min'],['iodine','Iodine','µg',2,'min'],['omega3','Omega-3','g',2,'min'],
+ ['sfiber','Soluble fiber','g',3,'info'],['ifiber','Insoluble fiber','g',3,'info'],['chol','Cholesterol','mg',3,'info'],['folate','Folate','µg',3,'min'],['vita','Vitamin A','µg',3,'min'],['vite','Vitamin E','mg',3,'min'],['vitk','Vitamin K','µg',3,'min'],['selenium','Selenium','µg',3,'min']];
+const NKEYS=NUT.map(n=>n[0]);
+const bwKg=()=>{const w=wpts();if(!w.length)return null;const v=w[w.length-1].w;return U()=='lb'?v/2.2046:v};
+// Adult reference intakes by sex and age (standard dietary reference tables; fiber and calcium follow the US Dietary Guidelines figures)
+function nTargets(kt){const male=D.sex!=='f',age=+D.age||30,o={};
+ o.fiber=male?(age>50?30:38):(age>50?21:25);o.calcium=(male?age>70:age>50)?1200:1000;o.vitd=age>70?20:15;o.iron=male||age>50?8:18;
+ o.magnesium=male?(age>30?420:400):(age>30?320:310);o.zinc=male?11:8;o.b12=2.4;o.vitc=male?90:75;o.potassium=male?3400:2600;o.iodine=150;o.omega3=male?1.6:1.1;
+ o.folate=400;o.vita=male?900:700;o.vite=15;o.vitk=male?120:90;o.selenium=55;o.sodium=2300;
+ if(kt>0){o.sat=.10*kt/9;o.sugar=.10*kt/4}return o}
+// Totals for one day from the foods ticked that day. cnt[k] counts the logged foods that have a value for k
+function intakeOn(date){const f=(D.logs[date]||{}).f||{},t={kcal:0,prot:0},cnt={};let n=0;
+ FD().forEach(x=>{const q=f[x[0]]||0;if(!(q>0))return;n++;t.kcal+=q*x[5];t.prot+=q*x[6];const nu=x[7]||{};
+  NKEYS.forEach(k=>{if(nu[k]!=null){t[k]=(t[k]||0)+q*nu[k];cnt[k]=(cnt[k]||0)+1}})});
+ return{t,cnt,n}}
+const nf=v=>v<10?(Math.round(v*10)/10).toString():Math.round(v).toLocaleString();
+function nStatus(kind,a,tg,kc){
+ if(kind==='range'){const s=kc?a*9/kc:0;return[s<.2?'wn':s>.35?'wn':'ok',s<.2?'alert':s>.35?'alert':'check',s<.2?'Low':s>.35?'High':'Good',s/.35]}
+ if(!tg)return null;const p=a/tg;
+ if(kind==='max')return[p<=1?'ok':'wn',p<=1?'check':'alert',p<=1?'Under limit':'High',p];
+ return[p>=1?'ok':p>=.7?'pace':'wn',p>=1?'check':p>=.7?'pace':'alert',p>=1?'Good':p>=.7?'Close':'Low',p]}
+function rNutri(kt){const days=[];for(let i=0;i<7;i++){const r=intakeOn(addD(cur,-i));if(r.n>0)days.push(r)}
+ const td=intakeOn(cur),prof=D.sex&&D.age;
+ let h=`<h2>Nutrients</h2><div class="mut" style="margin:0 2px 6px">Today, and your average over the days you logged in the last week. ${prof?'':'Using an adult man aged 30. Set your sex and age in Settings for exact targets.'}</div>`;
+ if(!days.length)return h+'<div class="card empty">Tick the foods you ate to see your nutrients.</div>';
+ const N=days.length,nn=days.reduce((s,r)=>s+r.n,0),avg=k=>days.reduce((s,r)=>s+(r.t[k]||0),0)/N,cov=k=>nn?days.reduce((s,r)=>s+(r.cnt[k]||0),0)/nn:0;
+ const kc=avg('kcal'),TG=nTargets(kt||kc),w=bwKg(),macro=[];
+ macro.push(`${Math.round(avg('prot'))} g protein${w?` (${(avg('prot')/w).toFixed(1)} g/kg, aim 1.6–2.0)`:''}`);
+ if(kc>0&&cov('carb')>=.8)macro.push(`${Math.round(avg('carb'))} g carbs (${Math.round(avg('carb')*4/kc*100)}%)`);
+ if(kc>0&&cov('fat')>=.8)macro.push(`${Math.round(avg('fat'))} g fat (${Math.round(avg('fat')*9/kc*100)}%)`);
+ h+=`<div class="card"><div class="mut">Daily average: ${macro.join(' · ')}</div>`;
+ h+=NUT.filter(n=>n[3]<=(D.nmore?3:2)).map(([k,label,u,tier,kind])=>{
+  const a=avg(k),c=cov(k),t=td.t[k]||0,tg=TG[k],st=nStatus(kind,a,tg,kc);let tag='',bar='',txt='';
+  if(c===0){tag=`<span class="tag nb">${ic('clock')}No data</span>`;txt='None of your foods have this yet.'}
+  else{const part=c<.8,have=days.reduce((s,r)=>s+(r.cnt[k]||0),0);
+   if(part)tag=`<span class="tag nb">${ic('clock')}Partial data</span>`;else if(st)tag=`<span class="tag ${st[0]}">${ic(st[1])}${st[2]}</span>`;
+   if(st)bar=`<div class="trk"><i style="width:${Math.min(100,st[3]*100)}%${st[0]=='wn'&&!part?';background:var(--wn)':''}"></i></div>`;
+   txt=kind==='range'?`Today ${nf(t)} ${u} · average ${nf(a)} ${u}, ${Math.round(kc?a*9/kc*100:0)}% of calories (aim 20–35%)`:`Today ${nf(t)} ${u} · average ${nf(a)} ${u}${tg?` · ${kind=='max'?'keep under':'target'} ${nf(tg)} ${u}`:''}`;
+   if(part)txt+=` · only ${have} of ${nn} logged foods have this`}
+  return`<div class="nr"><div class="hd"><span class="n">${label}</span>${tag}</div>${bar}<div class="mut" style="margin-top:6px">${txt}</div></div>`}).join('');
+ return h+`</div><button class="go" data-a="nmore" style="width:100%;height:44px;margin-top:2px">${D.nmore?'Show fewer nutrients':'Show more nutrients'}</button><div class="mut" style="margin:8px 2px 0">Amounts come from the values you entered for each food, so treat them as estimates. A nutrient is only judged when most of the foods you ate have a value for it.</div>`}
+// Ask an assistant to fill in nutrients for every food at once
+const NPER=x=>(FMU[x[2]||'serving']||FMU.serving)[1];
+function nutPrompt(){const L=FD();
+ return`I track my food in an app. For each food below, give its nutrient content as JSON.
+
+RULES
+- Reply with ONLY the JSON. If you can create a downloadable file, name it nutrients.json. Otherwise put the JSON in one code block. No other text.
+- For each food give the values for the amount stated next to it ("per 100 g", "per 100 ml" or "per 1 serving" and so on).
+- Use typical values for the food as normally eaten. For Indian foods use the Indian Food Composition Tables (IFCT 2017) when you know them, otherwise USDA values.
+- Use a plain number for each nutrient. Use null when you do not know it. Do not invent precise-looking numbers.
+- Keys and units: ${NUT.map(n=>n[0]+' ('+n[1].toLowerCase()+', '+n[2]+')').join('; ')}.
+- "sugar" means added sugar only. "vita" is in µg RAE.
+
+FORMAT (example)
+{ "foods": [ { "id": "egg", "nutrients": { "fat": 5, "carb": 0.4, "sat": 1.6, "sugar": 0, "sodium": 71, "fiber": 0, "calcium": 28, "potassium": 69, "vitd": 1, "iron": 0.9, "magnesium": 6, "zinc": 0.6, "b12": 0.5, "vitc": 0, "iodine": 24, "omega3": 0.04, "sfiber": 0, "ifiber": 0, "chol": 186, "folate": 24, "vita": 80, "vite": 0.5, "vitk": 0.2, "selenium": 15 } } ] }
+
+MY FOODS
+${L.map(x=>`- id "${x[0]}": ${x[1]}, values ${NPER(x)==100?'per 100 '+x[2]:'per 1 '+(x[2]||'serving')}`).join('\n')}
+`}
+function jsonFrom(txt){txt=String(txt||'').trim();if(txt.length>3e5)return null;const f=txt.match(/```(?:json)?\s*([\s\S]*?)```/);if(f)txt=f[1].trim();
+ const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a>=0&&b>a)txt=txt.slice(a,b+1);try{return JSON.parse(txt)}catch(e){return null}}
+// Writes returned nutrient values into the foods; returns {updated,total,unknown}
+function applyNutrients(txt){const o=jsonFrom(txt);if(!o||!Array.isArray(o.foods))return null;
+ const arr=FD().map(x=>x.slice()),res={updated:0,total:arr.length,unknown:0};
+ o.foods.slice(0,80).forEach(f=>{if(!f||typeof f!=='object')return;const row=arr.find(x=>x[0]===String(f.id));if(!row){res.unknown++;return}
+  const src=f.nutrients&&typeof f.nutrients==='object'?f.nutrients:{},per=NPER(row),nu=Object.assign({},row[7]||{});let got=0;
+  NKEYS.forEach(k=>{const raw=src[k];if(raw==null||raw==='')return;const v=Number(raw);if(isFinite(v)&&v>=0&&v<=1e5){nu[k]=v/per;got++}});
+  if(got){row[7]=nu;res.updated++}});
+ if(res.updated){D.foods=arr;save()}return res}
+const nutCount=()=>FD().filter(x=>x[7]&&Object.keys(x[7]).length).length;
+function copyTextTo(btn,text,label){const done=()=>{btn.textContent='Copied';setTimeout(()=>{btn.textContent=label},2000)};
+ const fb=()=>{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(e){alert('Open “Show the prompt” and copy it by hand.')}t.remove()};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,fb);else fb()}
+function rFoodFill(){const L=FD(),have=nutCount();
+ return `<button class="go" data-a="fed" style="margin:10px 2px 0">‹ My foods</button><h2>Fill in nutrients</h2><div class="mut" style="margin:0 2px">${have} of ${L.length} foods have nutrient data.</div>
+ <div class="card"><div class="mut"><b>1.</b> Copy the prompt.<br><b>2.</b> Paste it into ChatGPT or Claude and send it.<br><b>3.</b> Upload nothing: paste the reply below.</div>
+ <button class="btn" data-a="ncp" id="ncp">Copy the prompt</button>
+ <details style="margin-top:10px"><summary>Show the prompt</summary><textarea class="ta" readonly rows="8" aria-label="Prompt">${esc(nutPrompt())}</textarea></details>
+ <textarea class="ta" id="ntxt" rows="6" placeholder="Paste the assistant’s reply here" aria-label="Pasted reply" style="margin-top:12px"></textarea>
+ <button class="btn" data-a="nap">Apply the reply</button>
+ <div class="mut" style="margin-top:8px">Assistants estimate. Expect values within about 15 to 20% for common foods, and less accuracy for mixed dishes. Foods the assistant is unsure about stay empty.</div></div>`}
+function readForm(){const v=id=>{const e=$('#'+id);return e&&typeof e.value==='string'?e.value:''},n={};NKEYS.forEach(k=>{n[k]=v('nf_'+k)});return{name:v('fn'),m:v('fmu'),qty:v('fq'),kcal:v('fk'),prot:v('fp'),n}}
+
+let fsub=null,FE=null; // Food sub-screen: null, 'list', 'form' or 'fill'
 function rF(){
- if(fsub=='list')return rFoodList();if(fsub=='form')return rFoodForm();
+ if(fsub=='list')return rFoodList();if(fsub=='form')return rFoodForm();if(fsub=='fill')return rFoodFill();
  const f=day().f||{};let k=0,p=0,kt=0,pt=0;
  const rows=FD().map(x=>{const q=f[x[0]]||0;k+=q*x[5];p+=q*x[6];kt+=x[3]*x[5];pt+=x[3]*x[6];
   return`<div class="row${q?' on':''}"><button class="ck${q?' on':''}" data-a="ft" data-i="${x[0]}" aria-label="Ate ${esc(x[1])}">✓</button><span>${esc(x[1])}</span><span class="q"><button data-a="fm" data-i="${x[0]}" aria-label="Less">−</button><b>${q}${x[2]?' '+x[2]:''}</b><button data-a="fp" data-i="${x[0]}" aria-label="More">+</button></span></div>`}).join('');
@@ -730,27 +827,34 @@ function rF(){
  return'<h2>Food</h2><div class="mut" style="margin:0 2px">Tap ✓ if you ate it as usual. Use − and + if the amount changed.</div>'
   +`<div class="kpis k2">${tile('Calories (kcal)',k,kt)}${tile('Protein (g)',p,pt)}</div><div class="mut" style="margin:6px 2px 0">Targets are your usual day. Estimates from standard values, about ±10%.</div>`
   +`<div class="card"><label>Body weight today (${U()})<input id="bw" type="number" inputmode="decimal" step="0.1" value="${day().bw??''}"></label><div class="mut" style="margin-top:6px">7-day average: ${av} ${U()}</div></div>`
-  +(FD().length?`<button class="go" data-a="fall" style="width:100%;height:44px;margin:4px 0 2px">Mark the rest as usual</button>`+rows:`<div class="card"><b>No foods yet</b><div class="mut" style="margin-top:4px">Add what you usually eat, with calories and protein, and tap ✓ each day.</div></div>`)+`<button class="go" data-a="fed" style="width:100%;height:44px;margin:12px 0 2px">${FD().length?'Edit my foods':'Add my foods'}</button>`}
+  +(FD().length?`<button class="go" data-a="fall" style="width:100%;height:44px;margin:4px 0 2px">Mark the rest as usual</button>`+rows:`<div class="card"><b>No foods yet</b><div class="mut" style="margin-top:4px">Add what you usually eat, with calories and protein, and tap ✓ each day.</div></div>`)+(FD().length?rNutri(kt):'')+`<button class="go" data-a="fed" style="width:100%;height:44px;margin:12px 0 2px">${FD().length?'Edit my foods':'Add my foods'}</button>`}
 const FMU={serving:['',1,'serving'],g:['g',100,'grams'],ml:['ml',100,'millilitres'],tbsp:['tbsp',1,'tablespoons']};
 function rFoodList(){const L_=FD();
  return `<button class="go" data-a="fbk" style="margin:10px 2px 0">‹ Food</button><h2>My foods</h2><div class="mut" style="margin:0 2px">${L_.length?'Tap a food to change it.':'Nothing here yet.'}${D.foods?'':' You are using the sample list. Adding or changing a food makes your own copy.'}</div>`
  +L_.map(x=>`<button class="xr" data-a="fet" data-i="${esc(x[0])}"><div class="xm"><b>${esc(x[1])}</b><div class="mut">Usual: ${x[3]}${x[2]?' '+x[2]:''} · ${Math.round(x[3]*x[5])} kcal · ${Math.round(x[3]*x[6])} g protein</div></div></button>`).join('')
- +`<button class="btn" data-a="fnw">Add a food</button>`}
-function rFoodForm(){const e=FE,m=FMU[e.m],per=m[1]==100?'per 100 '+e.m:'per '+(e.m=='serving'?'serving':e.m);
+ +`<button class="btn" data-a="fnw">Add a food</button>`+(L_.length?`<button class="go" data-a="nfill" style="width:100%;height:44px;margin-top:8px">Fill in nutrients with an assistant (${nutCount()} of ${L_.length} done)</button>`:'')}
+function rFoodForm(){const e=FE,m=FMU[e.m],per=m[1]==100?'per 100 '+e.m:'per '+(e.m=='serving'?'serving':e.m),n=e.n||{};
+ const fld=t=>NUT.filter(x=>x[3]==t).map(([k,l,u])=>`<label class="nl">${l} (${u})<input id="nf_${k}" type="number" inputmode="decimal" step="any" value="${n[k]==null?'':esc(n[k])}"></label>`).join('');
  return `<button class="go" data-a="fed" style="margin:10px 2px 0">‹ My foods</button><h2>${e.id?'Change food':'Add a food'}</h2><div class="card">
  <label>Name<input id="fn" type="text" maxlength="40" value="${esc(e.name)}" placeholder="Oats, eggs, rice…" style="text-align:left"></label>
  <label style="display:block;margin-top:10px">Measured in<select id="fmu">${Object.keys(FMU).map(k=>`<option value="${k}"${k==e.m?' selected':''}>${FMU[k][2]}</option>`).join('')}</select></label>
  <label style="display:block;margin-top:10px">Usual amount per day<input id="fq" type="number" inputmode="decimal" step="any" value="${e.qty}"></label>
  <label style="display:block;margin-top:10px">Calories ${per}<input id="fk" type="number" inputmode="decimal" step="any" value="${e.kcal}"></label>
  <label style="display:block;margin-top:10px">Protein (g) ${per}<input id="fp" type="number" inputmode="decimal" step="any" value="${e.prot}"></label></div>
+ <h2>Nutrients</h2><div class="mut" style="margin:0 2px 6px">Optional, ${per}. Leave blank if you do not know. The back of a pack or an assistant can tell you.</div>
+ <div class="card"><div class="ng">${fld(1)}${fld(2)}</div><details style="margin-top:10px"><summary>More nutrients</summary><div class="ng" style="margin-top:8px">${fld(3)}</div></details></div>
  <button class="btn" data-a="fsv">Save</button>${e.id?`<button class="go" data-a="fdl" style="width:100%;height:44px;margin-top:8px">Delete this food</button>`:''}`}
-function saveFood(){const e=FE,name=clean($('#fn').value,40),m=$('#fmu').value,u=FMU[m],q=parseFloat($('#fq').value),k=parseFloat($('#fk').value),pr=parseFloat($('#fp').value);
+function saveFood(){const e=FE,f=readForm(),name=clean(f.name,40),m=f.m||e.m,u=FMU[m],q=parseFloat(f.qty),k=parseFloat(f.kcal),pr=parseFloat(f.prot);
  if(!FMU[m]||!name){alert('Give the food a name.');return}
  if(!(q>0&&q<=10000)){alert('Enter the usual amount, for example 1 or 200.');return}
  if(!(k>=0&&k<=5000)||!(pr>=0&&pr<=500)){alert('Enter calories and protein as numbers (0 is fine).');return}
+ const per=u[1],nu={};let bad=false;
+ NKEYS.forEach(key=>{const t=String(f.n[key]==null?'':f.n[key]).trim();if(t==='')return;const v=parseFloat(t);if(!(v>=0&&v<=1e5)){bad=true;return}nu[key]=v/per});
+ if(bad){alert('Nutrient amounts must be numbers of 0 or more.');return}
  const arr=(D.foods||SAMPLE_FOODS).map(x=>x.slice());let id=e.id;
  if(!id)do{id='f'+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36)}while(arr.some(x=>x[0]==id));
- const per=u[1],row=[id,name,u[0],q,per==100?(q>=200?50:10):.5,k/per,pr/per],i=arr.findIndex(x=>x[0]==id);if(i>=0)arr[i]=row;else arr.push(row);
+ const row=[id,name,u[0],q,per==100?(q>=200?50:10):.5,k/per,pr/per];if(Object.keys(nu).length)row.push(nu);
+ const i=arr.findIndex(x=>x[0]==id);if(i>=0)arr[i]=row;else arr.push(row);
  D.foods=arr;save();fsub='list';FE=null;render();scrollTo(0,0)}
 
 // "Add to home screen" help: shows the right steps for the phone, a real Install button when the browser offers one, nothing once installed
@@ -783,7 +887,8 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id=='bw'){L().bw=t.value?+t.value:undefined;save();render()}
  else if(t.id=='st'){D.start=t.value||D.start;save();render()}
  else if(t.id=='imp')imp(t.files[0])
- else if(t.id=='fmu'&&FE){FE.name=$('#fn').value;FE.qty=$('#fq').value;FE.kcal=$('#fk').value;FE.prot=$('#fp').value;FE.m=t.value;render()}
+ else if(t.id=='fmu'&&FE){Object.assign(FE,readForm());FE.m=t.value;render()}
+ else if(t.id=='age'){const a=parseInt(t.value);if(a>=14&&a<=100)D.age=a;else delete D.age;save();render()}
  else if(t.id=='pfile'){const f=t.files[0];if(f){if(f.size>3e5)openPreview({E:['That file is too large to be a program.'],W:[]});else f.text().then(x=>openPreview(importJSON(x)))}}
  else if(t.dataset.pm){const[w,d,i]=t.dataset.pm.split('.').map(Number);PEND.r.program.weeks[w].days[d].exercises[i].muscle=t.value;$('#cov').innerHTML=covH(PEND.r.program)}
  else if(t.id=='pst')PEND.start=t.value||PEND.start});
@@ -832,9 +937,15 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
  else if(a=='wd'){cur=t.dataset.d;tab='w';foc=null;render();scrollTo(0,0)}
  else if(a=='fed'){fsub='list';render();scrollTo(0,0)}
  else if(a=='fbk'){fsub=null;render();scrollTo(0,0)}
- else if(a=='fnw'){FE={id:null,name:'',m:'serving',qty:1,kcal:'',prot:''};fsub='form';render();scrollTo(0,0)}
- else if(a=='fet'){const x=FD().find(y=>y[0]==t.dataset.i);if(x){const m=x[2]||'serving',per=FMU[m]?FMU[m][1]:1;FE={id:x[0],name:x[1],m:FMU[m]?m:'serving',qty:x[3],kcal:+(x[5]*per).toFixed(2),prot:+(x[6]*per).toFixed(2)};fsub='form';render();scrollTo(0,0)}}
+ else if(a=='fnw'){FE={id:null,name:'',m:'serving',qty:1,kcal:'',prot:'',n:{}};fsub='form';render();scrollTo(0,0)}
+ else if(a=='fet'){const x=FD().find(y=>y[0]==t.dataset.i);if(x){const m=x[2]||'serving',per=FMU[m]?FMU[m][1]:1;const n={};NKEYS.forEach(k=>{if(x[7]&&x[7][k]!=null)n[k]=+(x[7][k]*per).toFixed(3)});FE={id:x[0],name:x[1],m:FMU[m]?m:'serving',qty:x[3],kcal:+(x[5]*per).toFixed(2),prot:+(x[6]*per).toFixed(2),n};fsub='form';render();scrollTo(0,0)}}
  else if(a=='fsv')saveFood()
+ else if(a=='nmore'){D.nmore=!D.nmore;save();render()}
+ else if(a=='nfill'){fsub='fill';render();scrollTo(0,0)}
+ else if(a=='ncp')copyTextTo(t,nutPrompt(),'Copy the prompt')
+ else if(a=='nap'){const el=$('#ntxt'),txt=el&&typeof el.value==='string'?el.value:'';if(!txt.trim()){alert('Paste the assistant’s reply first.');return}
+  const r=applyNutrients(txt);if(!r)alert('That is not the JSON I asked for. Ask the assistant to reply with only the JSON.');else if(!r.updated)alert('No nutrient values were found for your foods. Check that the ids match.');else{alert('Updated '+r.updated+' of '+r.total+' foods.'+(r.unknown?' '+r.unknown+' unknown ids were ignored.':''));fsub='list';render();scrollTo(0,0)}}
+ else if(a=='sex'){D.sex=t.dataset.v;save();render()}
  else if(a=='fdl'){if(confirm('Delete this food? Past days keep their totals only while the food exists.')){D.foods=FD().filter(x=>x[0]!=FE.id).map(x=>x.slice());save();fsub='list';FE=null;render()}}
  else if(a=='fall'){const m=L().f;FD().forEach(x=>{if(!m[x[0]])m[x[0]]=x[3]});save();render()}
  else if(a=='sst'){sst=t.dataset.s;stAn=true;render()}
