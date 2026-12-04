@@ -189,8 +189,7 @@ select{width:100%;height:44px;font:inherit;font-size:16px;background:var(--bg);c
 .nr:first-of-type{border-top:0}
 .nr .n{flex:1;font-weight:600;min-width:0}
 .card.cu{box-shadow:inset 3px 0 0 var(--ac)}
-/* Feels native on a phone: instant press feedback, no tap delay, no text selection on buttons, no pull-to-refresh while scrolling */
-html{overscroll-behavior-y:contain}
+/* Feels native on a phone: instant press feedback, no tap delay, no text selection on buttons */
 button,summary,[data-a],label.btn{touch-action:manipulation}
 button{-webkit-user-select:none;user-select:none;transition:transform .12s var(--ease)}
 button:active{transform:scale(.97)}
@@ -772,7 +771,7 @@ const sw=(label,on,a)=>`<div class="row"><span>${label}</span><button class="go"
 function rB(){
  if(bsub=='prog')return rProg();if(bsub=='prev')return rPrev();
  const n=Object.keys(D.logs).length,P=PROG();
- return`<h2>Training program</h2><div class="card"><b>${esc(P.name)}</b><div class="mut">${P.weeks.length}-week rotation</div><button class="btn" data-a="bsb" data-s="prog">Change program</button></div>${standalone()?'':'<h2>Install</h2>'+instCard(false)}<h2>Backup</h2><div class="card"><p style="margin:0">${n} ${n==1?"day":"days"} logged. Last backup: ${D.bk?new Date(D.bk).toLocaleDateString():'never'}.</p><button class="btn" data-a="exp">Save backup file</button><p class="mut">Keep the file on Drive or send it to yourself. On a new phone, install the app and restore it here.</p><label class="btn" style="background:var(--cd2);color:var(--tx)">Restore from backup file<input id="imp" type="file" accept=".json,application/json" hidden></label></div>`
+ return`<h2>Training program</h2><div class="card"><b>${esc(P.name)}</b><div class="mut">${P.weeks.length}-week rotation</div><button class="btn" data-a="bsb" data-s="prog">Change program</button></div>${standalone()?'':'<h2>Install</h2>'+instCard(false)}${'<h2>App</h2><div class="card"><div class="mut">Version '+VER+'</div><button class="btn" data-a="chk">Check for updates</button><div class="mut" id="chkm" style="margin-top:8px">Updates also appear as a bar at the top when they are ready.</div></div>'}<h2>Backup</h2><div class="card"><p style="margin:0">${n} ${n==1?"day":"days"} logged. Last backup: ${D.bk?new Date(D.bk).toLocaleDateString():'never'}.</p><button class="btn" data-a="exp">Save backup file</button><p class="mut">Keep the file on Drive or send it to yourself. On a new phone, install the app and restore it here.</p><label class="btn" style="background:var(--cd2);color:var(--tx)">Restore from backup file<input id="imp" type="file" accept=".json,application/json" hidden></label></div>`
  +`<h2>Training</h2>${sw('Start the rest timer when I tick a set',D.auto!==false,'aut')}${sw('Shoulder rest mode (hides shoulder-loading work)',!!D.sr,'sr')}<div class="card"><b>Weight goal</b><div class="seg" role="radiogroup" aria-label="Goal">${[['gain','Gain'],['maintain','Maintain'],['lose','Lose']].map(([k,l])=>`<button role="radio" aria-checked="${goal()==k}" data-a="gl" data-v="${k}">${l}</button>`).join('')}</div><div class="mut" style="margin-top:8px">Sets the weekly weight target on the Body chart: ${bandTxt()}.</div></div><div class="card"><b>Weight unit</b><div class="seg c2" role="radiogroup" aria-label="Unit">${['kg','lb'].map(k=>`<button role="radio" aria-checked="${U()==k}" data-a="un" data-v="${k}">${k}</button>`).join('')}</div><div class="mut" style="margin-top:8px">Changing the unit only changes labels. Your logged numbers are not converted.</div></div><div class="card"><b>About you</b><div class="seg c2" role="radiogroup" aria-label="Sex" style="margin-top:8px">${[['m','Male'],['f','Female']].map(([k,l])=>`<button role="radio" aria-checked="${(D.sex||'')==k}" data-a="sex" data-v="${k}">${l}</button>`).join('')}</div><label style="display:block;margin-top:10px">Age<input id="age" type="number" inputmode="numeric" min="14" max="100" value="${D.age||''}"></label><div class="mut" style="margin-top:8px">Used to set your daily nutrient targets (fiber, calcium, iron and so on).</div></div><div class="card"><label>Week 1 started on (a Monday)<input id="st" type="date" value="${D.start}"></label></div>`
  +`<h2>Timer cues</h2><div class="card"><div class="mut">Start some music, then tap to hear set start, set end, rest warning and finish over it.</div><button class="btn" data-a="tst">Play all cues</button></div>`}
 // ---- Nutrients: what the daily sheet tracks ----
@@ -925,8 +924,8 @@ function render(){
  $('#hp').style.visibility=$('#hn').style.visibility=dayTab?'visible':'hidden';
  $('#hg').classList.toggle('on',tab=='b');
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
- if(fresh()&&tab!='b'){$('#v').innerHTML=rWelcome();return}
- $('#v').innerHTML=tab=='w'?rW():tab=='f'?rF():tab=='p'?rP():tab=='s'?rS():rB()}
+ if(fresh()&&tab!='b'){$('#v').innerHTML=updBar()+rWelcome();return}
+ $('#v').innerHTML=updBar()+(tab=='w'?rW():tab=='f'?rF():tab=='p'?rP():tab=='s'?rS():rB())}
 function imp(f){if(!f)return;f.text().then(s=>{try{const n=JSON.parse(s);if(!n.logs)throw 0;if(confirm('Replace the data on this phone with this backup ('+Object.keys(n.logs).length+' days)?')){D=n;migrateKeys(D);if(D.program){const r=normalizeProgram(D.program);if(r.program)D.program=r.program;else delete D.program}if(D.foods)D.foods=cleanFoods(D.foods);save();render()}}catch(e){alert('That file isn’t a Gym Tracker backup.')}})}
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.k!=null){const a=L().w[t.dataset.k]||(L().w[t.dataset.k]=[]),r=a[+t.dataset.j]||(a[+t.dataset.j]=['','',0]);r[+t.dataset.f]=t.value;save()}
@@ -960,6 +959,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
  else if(a=='sr'){D.sr=!D.sr;save();render()}
  else if(a=='pbi'){const b=BUILTIN[+t.dataset.i];if(b)openPreview(normalizeProgram(b.make()))}
  else if(a=='wbi'){const b=BUILTIN[+t.dataset.i];if(b){tab='b';openPreview(normalizeProgram(b.make()))}}
+ else if(a=='reload'){location.reload()}
+ else if(a=='chk'){const m=$('#chkm');if(m)m.textContent='Checking…';const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(c)c.postMessage({type:'check'});else location.reload()}
  else if(a=='inst'){if(DIP){const q=DIP;DIP=null;q.prompt();render()}}
  else if(a=='ihide'){D.noinst=true;save();render()}
  else if(a=='wgl'){D.goal=t.dataset.v;save();render()}
@@ -1007,7 +1008,13 @@ document.addEventListener('pointerdown',e=>wpick(e));
 document.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType=='touch')wpick(e)});
 addEventListener('hashchange',()=>{tab=location.hash=='#food'?'f':'w';render()});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const VER='2026-12-04'; // bump on each release; shown in Settings
+let UPD=false; // true once the service worker has downloaded a newer version
+const updBar=()=>UPD?`<button class="warn" data-a="reload" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;margin-top:8px"><b>A new version is ready.</b> Tap to update.</button>`:'';
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');
+ navigator.serviceWorker.addEventListener('message',e=>{const t=e.data&&e.data.type,m=$('#chkm');
+  if(t==='update-ready'){UPD=true;render()}
+  else if(m)m.textContent=t==='up-to-date'?'You have the latest version.':t==='offline'?'Could not check. Are you online?':''})}
 // ---- Set and rest timer (counts from saved timestamps; cues only fire while the app is open) ----
 const TK=K+'t';let T=null,ac=null,wl=null,tm=null;
 try{T=JSON.parse(localStorage.getItem(TK))}catch(e){}
